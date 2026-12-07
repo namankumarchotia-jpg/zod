@@ -87,3 +87,14 @@ test("multipleOf(0n) does not throw from safeParse", () => {
   expect(obj.safeParse({ a: BigInt(1), b: BigInt(2) }).success).toBe(false);
   expect(obj.safeParse({ a: BigInt(1), b: 2 }).success).toBe(false);
 });
+
+test("not_multiple_of issue keeps a bigint divisor", () => {
+  const result = z.bigint().multipleOf(BigInt(5)).safeParse(BigInt(7));
+  expect(result.success).toBe(false);
+  const issue = result.error!.issues[0];
+  expect(issue.code).toBe("not_multiple_of");
+  if (issue.code === "not_multiple_of") {
+    expect(typeof issue.divisor).toBe("bigint");
+    expect(issue.divisor).toBe(BigInt(5));
+  }
+});
