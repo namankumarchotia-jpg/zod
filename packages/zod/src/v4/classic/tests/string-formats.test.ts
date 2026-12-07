@@ -123,3 +123,19 @@ test("z.hex", () => {
   expect(hexSchema.safeParse("hello world").success).toBe(false);
   expect(hexSchema.safeParse("123-abc").success).toBe(false);
 });
+
+test("z.stringFormat with async predicate", async () => {
+  const fmt = z.stringFormat("custom", async () => false);
+
+  // The async path awaits the predicate and fails on a falsy result.
+  expect((await fmt.safeParseAsync("bad")).success).toBe(false);
+  // The sync path throws $ZodAsyncError instead of passing.
+  expect(() => fmt.safeParse("bad")).toThrow();
+
+  // A rejecting predicate surfaces on the async path instead of passing
+  // with an unhandled rejection.
+  const boom = z.stringFormat("custom", async () => {
+    throw new Error("boom");
+  });
+  await expect(boom.safeParseAsync("x")).rejects.toThrow("boom");
+});

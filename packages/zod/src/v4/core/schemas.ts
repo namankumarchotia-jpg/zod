@@ -1279,15 +1279,35 @@ export const $ZodCustomStringFormat: core.$constructor<$ZodCustomStringFormat> =
   (inst, def): void => {
     $ZodStringFormat.init(inst, def);
     inst._zod.check = (payload) => {
-      if (def.fn(payload.value)) return;
-
-      payload.issues.push({
-        code: "invalid_format",
-        format: def.format,
-        input: payload.value,
-        inst,
-        continue: !def.abort,
-      });
+      const result = def.fn(payload.value);
+      if (result instanceof Promise) {
+        // Hand the promise back: runChecks already awaits MaybeAsync
+        // checks, and throws $ZodAsyncError when one is reached
+        // synchronously — the path z.custom() and .refine() already take.
+        return result.then((valid) => {
+          if (!valid) {
+            payload.issues.push({
+              code: "invalid_format",
+              format: def.format,
+              input: payload.value,
+              inst,
+              continue: !def.abort,
+            });
+          }
+        });
+      }
+      if (!result) {
+        payload.issues.push({
+          code: "invalid_format",
+          format: def.format,
+          input: payload.value,
+          inst,
+          continue: !def.abort,
+        });
+      }
+      // Every path returns a value: noImplicitReturns (TS7030) otherwise
+      // flags the Promise-returning branch above.
+      return undefined;
     };
   }
 );
